@@ -23,11 +23,12 @@ class ModelSpec:
     Attributes:
         id: Stable public identifier callers pass to ``generate``.
         path: API path (under the versioned prefix) the request POSTs to.
-        family: Coarse grouping — ``"flux2"``, ``"flux1"``, ``"tools"``,
-            or ``"kontext"``.
+        family: Coarse grouping — ``"flux3"``, ``"flux2"``, ``"flux1"``,
+            ``"tools"``, or ``"kontext"``.
         label: Human-facing marketing name, e.g. ``"FLUX.2 [pro]"``.
-        max_reference_images: How many ``input_image*`` slots the model
-            accepts (0 = text-to-image only).
+        max_reference_images: How many reference images the model accepts
+            (``input_image*`` slots, or the ``images`` list for FLUX 3;
+            0 = text-to-image only).
         supports_pricing: Whether ``/v1/pricing`` can quote this model.
         aliases: Alternative ids that resolve to this spec.
     """
@@ -42,6 +43,24 @@ class ModelSpec:
 
 
 _SPECS: tuple[ModelSpec, ...] = (
+    # ---- FLUX 3 ---------------------------------------------------------
+    # References go in one ``images`` list (up to 10), not input_image* slots.
+    ModelSpec(
+        id="flux-3-image",
+        path="/v1/flux-3-image",
+        family="flux3",
+        label="FLUX 3 Image",
+        max_reference_images=10,
+        aliases=("flux3-image",),
+    ),
+    ModelSpec(
+        id="flux-3-image-klein",
+        path="/v1/flux-3-image-klein",
+        family="flux3",
+        label="FLUX 3 Image Klein",
+        max_reference_images=10,
+        aliases=("flux3-image-klein",),
+    ),
     # ---- FLUX.2 ---------------------------------------------------------
     ModelSpec(
         id="flux-2-pro",

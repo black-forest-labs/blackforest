@@ -1,8 +1,8 @@
 """Resource namespaces — the typed, discoverable surface of the client.
 
-``client.flux2.pro``, ``client.flux1.ultra``, ``client.tools.fill``,
-``client.kontext.pro`` and friends are all :class:`ImageModel` (or
-:class:`AsyncImageModel`) instances. Each exposes two methods:
+``client.flux3.image``, ``client.flux2.pro``, ``client.flux1.ultra``,
+``client.tools.fill``, ``client.kontext.pro`` and friends are all
+:class:`ImageModel` (or :class:`AsyncImageModel`) instances. Each exposes two methods:
 
 * :meth:`submit` — fire the request, get a :class:`~bfl._jobs.Job` back
   immediately (non-blocking).
@@ -50,7 +50,11 @@ def _build_request_payload(
     """
     if prompt is not None:
         params.setdefault("prompt", prompt)
-    params.update(spread_images(images))
+    if spec.family == "flux3":
+        if images:  # FLUX 3 takes the list as-is, not input_image* slots
+            params["images"] = list(images)
+    else:
+        params.update(spread_images(images))
     return build_payload(spec, params)
 
 
@@ -166,6 +170,15 @@ class _Namespace(Generic[M]):
         return f"<{type(self).__name__} {sorted(self._members)}>"
 
 
+class Flux3Namespace(_Namespace[M]):
+    """FLUX 3 Image: ``image`` and ``image_klein``."""
+
+    def __init__(self, members: dict[str, M]) -> None:
+        super().__init__(members)
+        self.image: M = members["image"]
+        self.image_klein: M = members["image_klein"]
+
+
 class Flux2Namespace(_Namespace[M]):
     """The FLUX.2 family: ``pro``, ``max``, ``flex``, ``klein_4b``/``klein_9b``."""
 
@@ -213,6 +226,10 @@ class KontextNamespace(_Namespace[M]):
 # Attribute name each model id is exposed under within its family namespace,
 # paired with the namespace class that wraps it.
 NAMESPACE_LAYOUT: dict[str, dict[str, str]] = {
+    "flux3": {
+        "image": "flux-3-image",
+        "image_klein": "flux-3-image-klein",
+    },
     "flux2": {
         "pro": "flux-2-pro",
         "max": "flux-2-max",
@@ -240,6 +257,7 @@ NAMESPACE_LAYOUT: dict[str, dict[str, str]] = {
 }
 
 NAMESPACE_CLASSES: dict[str, type[_Namespace]] = {
+    "flux3": Flux3Namespace,
     "flux2": Flux2Namespace,
     "flux1": Flux1Namespace,
     "tools": ToolsNamespace,

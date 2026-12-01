@@ -28,6 +28,8 @@ from ._models import (
     Flux2FlexParams,
     Flux2KleinParams,
     Flux2Params,
+    Flux3ImageKleinParams,
+    Flux3ImageParams,
     OutpaintParams,
     VtoParams,
 )
@@ -56,6 +58,12 @@ _FLUX2_PARAMS: dict[str, type[Flux2Params]] = {
     "flux-2-flex": Flux2FlexParams,
     "flux-2-klein-4b": Flux2KleinParams,
     "flux-2-klein-9b": Flux2KleinParams,
+}
+
+# FLUX 3 model id -> its typed params class.
+_FLUX3_PARAMS: dict[str, type[BaseModel]] = {
+    "flux-3-image": Flux3ImageParams,
+    "flux-3-image-klein": Flux3ImageKleinParams,
 }
 
 # FLUX Tools model id -> its typed params class.
@@ -89,6 +97,11 @@ def _encode_image_fields(kwargs: dict[str, Any]) -> dict[str, Any]:
     for field, value in kwargs.items():
         if field in _IMAGE_FIELDS and value is not None:
             encoded[field] = to_image_payload(value, field=field)
+    if kwargs.get("images"):  # FLUX 3 takes one list of references
+        encoded["images"] = [
+            to_image_payload(value, field=f"images[{index}]")
+            for index, value in enumerate(kwargs["images"])
+        ]
     return encoded
 
 
@@ -110,7 +123,7 @@ def build_payload(spec: ModelSpec, kwargs: dict[str, Any]) -> dict[str, Any]:
     _enforce_reference_limit(spec, cleaned)
     encoded = _encode_image_fields(cleaned)
 
-    params_cls = _FLUX2_PARAMS.get(spec.id)
+    params_cls = _FLUX2_PARAMS.get(spec.id) or _FLUX3_PARAMS.get(spec.id)
     if params_cls is None:
         params_cls = _FLUX_TOOLS_PARAMS.get(spec.id)
     if params_cls is None:
@@ -161,13 +174,15 @@ def _enforce_reference_limit(spec: ModelSpec, kwargs: dict[str, Any]) -> None:
     """Reject reference images the model can't accept, with a clear message.
 
     Applies to the generation families whose ``images=[...]`` list is spread
-    into ``input_image*`` slots (FLUX.2, FLUX.1, Kontext). Tools declare their
+    into ``input_image*`` slots (FLUX.2, FLUX.1, Kontext) or sent as one
+    ``images`` list (FLUX 3). Tools declare their
     own image fields (``input_image``, ``image``, ``person``…) and validate
     them via their typed models, so they're exempt here.
     """
     if spec.family == "tools":
         return
     provided = [f for f in kwargs if f == "input_image" or f.startswith("input_image_")]
+    provided += list(kwargs.get("images") or [])
     if not provided:
         return
     if spec.max_reference_images <= 0:

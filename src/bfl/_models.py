@@ -1,4 +1,4 @@
-"""Typed request models for the FLUX.2 family.
+"""Typed request models for the FLUX 3 Image and FLUX.2 families.
 
 These mirror the real public API contract (read from the generation service):
 output dimensions go up to 4 megapixels with no multiple-of-32 constraint, and
@@ -13,6 +13,7 @@ reused as-is; only the FLUX.2 surface is defined here.
 from __future__ import annotations
 
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -152,6 +153,120 @@ class Flux2KleinParams(Flux2Params):
     Behaves like [pro] but accepts fewer reference images; the exact ceiling
     (4 for 4B, 5 for 9B) is enforced by the resource based on the chosen model.
     """
+
+
+# --------------------------------------------------------------------------- #
+# FLUX 3 Image — /v1/flux-3-image and /v1/flux-3-image-klein. Mirrors
+# Flux3ImageInputs / Flux3ImageKleinInputs in the public OpenAPI spec: one
+# ``images`` list of up to 10 references, aspect ratio + resolution tier (or an
+# exact width x height), and the server forbids unknown fields (no seed or
+# webhook on FLUX 3 Image).
+# --------------------------------------------------------------------------- #
+
+Flux3AspectRatio = Literal[
+    "auto", "21:9", "2:1", "16:9", "3:2", "7:5", "4:3", "5:4", "1:1",
+    "4:5", "3:4", "5:7", "2:3", "9:16", "1:2", "9:21",
+]  # fmt: skip
+Flux3Resolution = Literal["768sq", "1k", "1.5k", "2k", "4k"]
+
+_FLUX3_MAX_PIXELS = 16_822_272  # the largest 4k bin
+_FLUX3_MAX_PIXELS_WITH_REFS = 2048 * 2048  # FLUX 3 Image with reference images
+
+
+class _Flux3ImageBase(BaseModel):
+    """Fields shared by FLUX 3 Image and FLUX 3 Image Klein."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    prompt: str = Field(description="Free-form prompt describing the image.")
+    images: list[str] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=10,
+        description=(
+            "Reference images (base64 or URL), 1 to 10. Refer to them by "
+            "position in the prompt; the first one is the image being edited."
+        ),
+    )
+    aspect_ratio: Flux3AspectRatio | None = Field(
+        default=None, description="Output aspect ratio; the server default is auto."
+    )
+    width: int | None = Field(
+        default=None, ge=64, le=6256, description="Exact width; set with height."
+    )
+    height: int | None = Field(
+        default=None, ge=64, le=6256, description="Exact height; set with width."
+    )
+    safety_tolerance: int = Field(
+        default=2,
+        ge=0,
+        le=7,
+        description="Moderation tolerance, 0 (strictest) to 7.",
+    )
+    user: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=256,
+        description="Opaque end-user id supplied by the calling platform.",
+    )
+
+    @model_validator(mode="after")
+    def _check_size(self) -> "_Flux3ImageBase":
+        if (self.width is None) != (self.height is None):
+            raise ValueError("width and height must be set together.")
+        if self.width and self.height:
+            limit = self._max_pixels()
+            if self.width * self.height > limit:
+                raise ValueError(
+                    f"width*height ({self.width * self.height}) exceeds the "
+                    f"{limit} pixel limit for this request."
+                )
+        return self
+
+    def _max_pixels(self) -> int:
+        return _FLUX3_MAX_PIXELS
+
+
+class Flux3ImageParams(_Flux3ImageBase):
+    """FLUX 3 Image: text-to-image, instruction edits, and multi-reference."""
+
+    width: int | None = Field(
+        default=None, ge=256, le=6256, description="Exact width; set with height."
+    )
+    height: int | None = Field(
+        default=None, ge=256, le=6256, description="Exact height; set with width."
+    )
+    resolution: Flux3Resolution | Literal["match_input"] | None = Field(
+        default=None,
+        description=(
+            "Equal-area size tier (server default 1k). match_input keeps the "
+            "first reference's size (edits only)."
+        ),
+    )
+    grounding: bool | None = Field(
+        default=None,
+        description="Allow web and image search to ground the prompt (default on).",
+    )
+
+    def _max_pixels(self) -> int:
+        return _FLUX3_MAX_PIXELS_WITH_REFS if self.images else _FLUX3_MAX_PIXELS
+
+
+class Flux3ImageKleinParams(_Flux3ImageBase):
+    """FLUX 3 Image Klein: fast, open-weight; adds seed, steps, output format."""
+
+    resolution: Flux3Resolution | None = Field(
+        default=None, description="Equal-area size tier."
+    )
+    seed: int | None = Field(
+        default=None, ge=0, le=4294967295, description="Seed for reproducibility."
+    )
+    steps: int | None = Field(
+        default=None, ge=1, le=16, description="Denoising steps (server default 16)."
+    )
+    output_format: Literal["jpeg", "png"] | None = Field(
+        default=None, description="Image container: jpeg (default) or png."
+    )
 
 
 # --------------------------------------------------------------------------- #

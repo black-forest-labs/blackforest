@@ -62,6 +62,8 @@ from ._models import (
     Flux2FlexParams,
     Flux2KleinParams,
     Flux2Params,
+    Flux3ImageKleinParams,
+    Flux3ImageParams,
     OutpaintMode,
     OutpaintParams,
     OutputFormat,
@@ -88,6 +90,8 @@ __all__ = [
     "all_models",
     "model_ids",
     # Typed params
+    "Flux3ImageParams",
+    "Flux3ImageKleinParams",
     "Flux2Params",
     "Flux2FlexParams",
     "Flux2KleinParams",
