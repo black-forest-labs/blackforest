@@ -19,6 +19,11 @@ A ground-up rework of the client. The 0.1.x `BFLClient` interface still works
   matching the OpenAI/Anthropic idiom, alongside the typed namespaces.
 - **Typed keyword parameters** via `TypedDict` + `typing.Unpack`: editors
   autocomplete generation params and type checkers flag misspelled keywords.
+- **FLUX 3 Image**: `client.flux3.image` (`flux-3-image`) and
+  `client.flux3.image_klein` (`flux-3-image-klein`), with typed
+  `Flux3ImageParams` / `Flux3ImageKleinParams` matching the API's
+  `Flux3ImageInputs` / `Flux3ImageKleinInputs`. `images=[...]` is sent as one
+  `images` list of up to 10 references.
 - **FLUX Tools**: `tools.outpaint`, `tools.erase`, `tools.deblur`, `tools.vto`
   (virtual try-on), mapped to the `/v1/flux-tools/*-v1` endpoints.
 - **Universal image inputs** — paths, URLs, `bytes`, base64, data-URIs, and
@@ -50,6 +55,9 @@ A ground-up rework of the client. The 0.1.x `BFLClient` interface still works
 ### Fixed
 - Terminal task states (moderation/error) raise immediately instead of polling
   to the timeout (the 0.1.x hang).
+- FLUX 3 `Reasoning` and `Generating` poll states are treated as in-progress
+  instead of raising as unrecognized, and `No Card Generated` raises as a known
+  task error.
 - `prompt_upsampling` is correctly translated per FLUX.2 model (`disable_pup`
   for pro/max, native for flex, dropped for klein) instead of being ignored.
 - `import bfl` no longer requires Pillow; it is an optional extra

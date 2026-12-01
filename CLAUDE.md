@@ -74,7 +74,8 @@ is re-exported from `__init__.py`.
 - **`_jobs.py`** — `Job`/`AsyncJob` (poll lifecycle, `wait` with progress
   callbacks) and `Result` (`.url`, `.seed`, `.prompt`, `.save`/`.bytes`/`.image`
   sync, `.asave`/`.abytes` async). `_interpret` maps the API status enum:
-  `Ready`→done, `Pending`→keep polling, moderation/error/**unknown**→raise a
+  `Ready`→done, `Pending`/`Reasoning`/`Generating`→keep polling,
+  moderation/error/**unknown**→raise a
   typed exception immediately (never poll to timeout). A `Result` from an async
   job sets `_async=True` and refuses the blocking sync accessors.
 - **`_models.py`** — fresh, correct typed params for FLUX.2 (`Flux2Params`,
@@ -108,7 +109,7 @@ is re-exported from `__init__.py`.
   `WEBHOOK_SECRET_HEADER`) to your secret. **This is a shared-secret header
   check, not a body HMAC** — that is exactly how the API delivers
   (`task_management.py` sets `headers["X-Webhook-Secret"] = webhook_secret`).
-- **`_resources.py`** — typed namespaces (`flux2`/`flux1`/`tools`/`kontext`),
+- **`_resources.py`** — typed namespaces (`flux3`/`flux2`/`flux1`/`tools`/`kontext`),
   statically declared so `client.flux2.pro` autocompletes and type-checks.
 - **`client.py`** — deprecated `BFLClient` compat shim over the modern client,
   preserving the pre-0.2 `(model, inputs, config)` surface.
@@ -120,7 +121,8 @@ is re-exported from `__init__.py`.
 The live API contract is in the hoellental monorepo
 (`~/Documents/bfl/hoellental`). When in doubt about request/response shape,
 **read the source, don't guess**. Key facts the SDK depends on:
-- Public routes under `/v1` (`/v1/flux-2-pro`, `/v1/flux-2-max`,
+- Public routes under `/v1` (`/v1/flux-3-image`, `/v1/flux-3-image-klein`,
+  `/v1/flux-2-pro`, `/v1/flux-2-max`,
   `/v1/flux-2-flex`, `/v1/flux-2-klein-4b`, `/v1/flux-2-klein-9b`,
   `/v1/get_result`, `/v1/credits`, `/v1/pricing`).
 - FLUX Tools routes under `/v1/flux-tools/*-v1`
@@ -132,9 +134,14 @@ The live API contract is in the hoellental monorepo
   (server maps them to `input_image`/`input_image_2`). The old
   `/v1/flux-pro-1.0-fill|expand|canny|depth` tools are NOT surfaced by this SDK.
 - Auth header is `x-key` (lowercase).
-- `get_result` status enum: `Pending`, `Ready`, `Error`, `Content Moderated`,
-  `Request Moderated`, `Task not found`.
+- `get_result` status enum: `Pending`, `Reasoning`, `Generating`, `Ready`,
+  `Error`, `Content Moderated`, `Request Moderated`, `Task not found`,
+  `No Card Generated`. FLUX 3 reports `Reasoning` then `Generating` before
+  `Ready`.
 - Reference-image limits: klein 4B = 4, klein 9B = 5, pro/max/flex = 8.
+- FLUX 3 Image takes references as one `images` list (1 to 10), not
+  `input_image*` slots; no `seed` or webhook fields on `flux-3-image`
+  (`extra="forbid"` server side). Klein adds `seed`, `steps`, `output_format`.
 - `/v1/pricing` may 404 in production (not yet deployed); `estimate_cost`
   degrades to a clear message.
 
@@ -142,8 +149,8 @@ The live API contract is in the hoellental monorepo
 
 1. Add a `ModelSpec` entry to `_SPECS` in `_catalog.py` (id, path, family,
    limits, pricing).
-2. For a FLUX.2 variant, point it at the right params class in `_requests.py`'s
-   `_FLUX2_PARAMS`; for a FLUX Tool, add a typed params model in `_models.py`
+2. For a FLUX.2 or FLUX 3 variant, point it at the right params class in
+   `_requests.py`'s `_FLUX2_PARAMS` / `_FLUX3_PARAMS`; for a FLUX Tool, add a typed params model in `_models.py`
    and register it in `_requests.py`'s `_FLUX_TOOLS_PARAMS`; for a legacy
    model, register the pydantic input class in
    `resources/mapping/model_input_registry.py`.

@@ -41,15 +41,21 @@ class GenerateParams(TypedDict, total=False):
     safety_tolerance: int
     prompt_upsampling: bool
 
-    # FLUX.2 [flex] only.
+    # FLUX.2 [flex] (``guidance``, ``steps``) and FLUX 3 Image Klein (``steps``).
     guidance: float
     steps: int
 
     # FLUX.2 transparency (png/webp only).
     transparent_bg: bool
 
-    # Kontext aspect-ratio control.
+    # Kontext and FLUX 3 aspect-ratio control.
     aspect_ratio: str
+
+    # FLUX 3 Image only (FLUX 3 Image Klein also takes ``resolution``).
+    resolution: str  # "768sq" | "1k" | "1.5k" | "2k" | "4k" | "match_input"
+    grounding: bool
+    version: str  # FLUX 3 Image only; the API accepts only "latest"
+    user: str  # opaque end-user id (FLUX 3)
 
     # Reference images for editing models, when passed by explicit slot rather
     # than the ``images=[...]`` convenience list.

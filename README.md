@@ -73,6 +73,8 @@ model id below also works as a `model=` string.
 
 | Namespace | `model=` id | Notes |
 |-----------|-------------|-------|
+| `client.flux3.image` | `flux-3-image` | FLUX 3 Image. `aspect_ratio`, `resolution`, up to 10 `images`. No `seed`. |
+| `client.flux3.image_klein` | `flux-3-image-klein` | FLUX 3 Image Klein. Fast, open-weight; adds `seed`, `steps`, `output_format`. |
 | `client.flux2.pro` | `flux-2-pro` | Recommended default. Generation + editing. |
 | `client.flux2.max` | `flux-2-max` | Highest quality, strongest editing. |
 | `client.flux2.flex` | `flux-2-flex` | Exposes `guidance` and `steps`. |
@@ -98,6 +100,18 @@ edited = client.flux2.pro.generate(
     images=[Path("product.png"), "https://example.com/scene.jpg"],
 )
 edited.save("composite.png")
+```
+
+FLUX 3 Image takes the same `images=[...]` (up to 10) and sends them as one
+`images` list; refer to each by position in the prompt:
+
+```python
+image = client.flux3.image.generate(
+    "Turn image 1 into the style of image 2",
+    images=["photo.png", "https://example.com/style.jpg"],
+    aspect_ratio="16:9",
+    resolution="2k",
+)
 ```
 
 The FLUX Tools take named image arguments instead of `images=[...]`, matching

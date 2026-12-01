@@ -35,6 +35,7 @@ from ._resources import (
     AsyncImageModel,
     Flux1Namespace,
     Flux2Namespace,
+    Flux3Namespace,
     ImageModel,
     KontextNamespace,
     ToolsNamespace,
@@ -160,6 +161,8 @@ class BFL:
 
     # -- namespaces -------------------------------------------------------
 
+    #: FLUX 3 Image — ``client.flux3.image`` / ``.image_klein``.
+    flux3: Flux3Namespace[ImageModel]
     #: FLUX.2 family — ``client.flux2.pro`` / ``.max`` / ``.flex`` / ``.klein_4b``.
     flux2: Flux2Namespace[ImageModel]
     #: Legacy FLUX.1 generation models.
@@ -306,6 +309,8 @@ class AsyncBFL:
         )
         self._build_namespaces()
 
+    #: FLUX 3 Image — ``client.flux3.image`` / ``.image_klein``.
+    flux3: Flux3Namespace[AsyncImageModel]
     #: FLUX.2 family — ``client.flux2.pro`` / ``.max`` / ``.flex`` / ``.klein_4b``.
     flux2: Flux2Namespace[AsyncImageModel]
     #: Legacy FLUX.1 generation models.
