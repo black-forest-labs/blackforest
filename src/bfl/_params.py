@@ -54,6 +54,7 @@ class GenerateParams(TypedDict, total=False):
     # FLUX 3 Image only (FLUX 3 Image Klein also takes ``resolution``).
     resolution: str  # "768sq" | "1k" | "1.5k" | "2k" | "4k" | "match_input"
     grounding: bool
+    version: str  # FLUX 3 Image only; the API accepts only "latest"
     user: str  # opaque end-user id (FLUX 3)
 
     # Reference images for editing models, when passed by explicit slot rather

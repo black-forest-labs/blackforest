@@ -120,6 +120,9 @@ def build_payload(spec: ModelSpec, kwargs: dict[str, Any]) -> dict[str, Any]:
         BFLValidationError: If the inputs fail the model's validation rules.
     """
     cleaned = {k: v for k, v in kwargs.items() if v is not None}
+    # The API also accepts one bare reference instead of a list.
+    if isinstance(cleaned.get("images"), (str, bytes)):
+        cleaned["images"] = [cleaned["images"]]
     _enforce_reference_limit(spec, cleaned)
     encoded = _encode_image_fields(cleaned)
 

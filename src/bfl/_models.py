@@ -207,6 +207,7 @@ class _Flux3ImageBase(BaseModel):
         default=None,
         min_length=1,
         max_length=256,
+        pattern=r"^[^\x00]*$",
         description="Opaque end-user id supplied by the calling platform.",
     )
 
@@ -246,6 +247,10 @@ class Flux3ImageParams(_Flux3ImageBase):
     grounding: bool | None = Field(
         default=None,
         description="Allow web and image search to ground the prompt (default on).",
+    )
+    version: Literal["latest"] | None = Field(
+        default=None,
+        description="Model version; the API accepts only latest (its default).",
     )
 
     def _max_pixels(self) -> int:

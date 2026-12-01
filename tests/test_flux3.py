@@ -178,3 +178,35 @@ async def test_flux3_async_namespace():
     assert result.url == "https://cdn/y.jpg"
     assert c._transport.calls[0]["url"] == "/v1/flux-3-image-klein"
     await c.aclose()
+
+
+def test_flux3_single_string_reference_is_one_image():
+    payload = build_payload(
+        _catalog.resolve("flux-3-image"),
+        {"prompt": "p", "images": "https://e.com/a.png"},
+    )
+    assert payload["images"] == ["https://e.com/a.png"]
+
+
+def test_flux3_image_accepts_version_latest_only():
+    assert (
+        build_payload(
+            _catalog.resolve("flux-3-image"), {"prompt": "p", "version": "latest"}
+        )["version"]
+        == "latest"
+    )
+    with pytest.raises(BFLValidationError):
+        build_payload(
+            _catalog.resolve("flux-3-image"), {"prompt": "p", "version": "v2"}
+        )
+    with pytest.raises(BFLValidationError):
+        build_payload(
+            _catalog.resolve("flux-3-image-klein"), {"prompt": "p", "version": "latest"}
+        )
+
+
+def test_flux3_user_rejects_nul_byte():
+    with pytest.raises(BFLValidationError):
+        build_payload(
+            _catalog.resolve("flux-3-image"), {"prompt": "p", "user": "a\x00b"}
+        )

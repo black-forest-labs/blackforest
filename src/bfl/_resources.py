@@ -52,7 +52,9 @@ def _build_request_payload(
         params.setdefault("prompt", prompt)
     if spec.family == "flux3":
         if images:  # FLUX 3 takes the list as-is, not input_image* slots
-            params["images"] = list(images)
+            params["images"] = (
+                [images] if isinstance(images, (str, bytes)) else list(images)
+            )
     else:
         params.update(spread_images(images))
     return build_payload(spec, params)
