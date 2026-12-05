@@ -12,12 +12,20 @@ class GenerationResult(BaseModel):
     seed: int | None = Field(None, description="The seed used for generation")
 
 
-class AsyncResponse(BaseModel):
+class _Billing(BaseModel):
+    """Billing fields the API returns with a task; None when it does not send them."""
+
+    cost: float | None = Field(None, description="Credits charged for the task")
+    input_mp: float | None = Field(None, description="Input megapixels billed")
+    output_mp: float | None = Field(None, description="Output megapixels billed")
+
+
+class AsyncResponse(_Billing):
     id: str
     polling_url: str
 
 
-class SyncResponse(BaseModel):
+class SyncResponse(_Billing):
     id: str
     result: GenerationResult
 

@@ -3,6 +3,7 @@ Main client implementation for the BFL API.
 """
 
 import base64
+import logging
 import os
 import time
 import zipfile
@@ -20,6 +21,8 @@ from blackforest.types.responses.responses import (
     ImageProcessingResponse,
     SyncResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class BFLError(Exception):
@@ -339,6 +342,14 @@ class BFLClient:
         Raises:
             BFLError: If polling times out or the API request fails
         """
+        return self._poll_until_settled(task_id, config).get("result", {})
+
+    def _poll_until_settled(
+        self,
+        task_id: str,
+        config: Optional[ClientConfig] = None,
+    ) -> Dict[str, Any]:
+        """Poll until the task settles; returns the full final poll response."""
         if config is None:
             config = ClientConfig()
 
@@ -346,9 +357,11 @@ class BFLClient:
         attempts = 0
 
         while attempts < config.max_retries:
-            print(
-                f"Polling task {task_id} for result. \
-                  Attempt {attempts + 1} of {config.max_retries}"
+            logger.debug(
+                "Polling task %s for result. Attempt %d of %d",
+                task_id,
+                attempts + 1,
+                config.max_retries,
             )
 
             endpoint = self._get_polling_endpoint(task_id)
@@ -359,7 +372,7 @@ class BFLClient:
                 if response.get("status") == "failed":
                     error_msg = response.get("error", "Unknown error")
                     raise BFLError(f"Task failed: {error_msg}")
-                return response.get("result", {})
+                return response
 
             # Check for timeout
             if config.timeout and (time.time() - start_time > config.timeout):
@@ -449,15 +462,25 @@ class BFLClient:
             self.track_usage_via_api(model, 1)
 
         # If sync is True, poll for results
+        billing = {
+            key: response.get(key) for key in ("cost", "input_mp", "output_mp")
+        }
+
         if config.sync:
             try:
-                result = self.get_polling_result(task_id, config)
-                return SyncResponse(id=task_id, result=result)
+                settled = self._poll_until_settled(task_id, config)
+                if settled.get("cost") is not None:
+                    billing["cost"] = settled["cost"]
+                return SyncResponse(
+                    id=task_id, result=settled.get("result", {}), **billing
+                )
             except Exception as e:
                 raise BFLError(f"Error getting synchronous result: {str(e)}")
 
         else:
-            return AsyncResponse(id=task_id, polling_url=response["polling_url"])
+            return AsyncResponse(
+                id=task_id, polling_url=response["polling_url"], **billing
+            )
 
     def track_usage_via_api(self, name: str, n: int = 1) -> None:
         """
@@ -496,6 +519,8 @@ class BFLClient:
 
         try:
             self._request("POST", endpoint, json=payload)
-            print(f"Successfully tracked usage for {name} with {n} generations")
+            logger.info(
+                "Successfully tracked usage for %s with %d generations", name, n
+            )
         except BFLError as e:
             raise BFLError(f"Failed to track usage for {name}: {str(e)}")
